@@ -1,0 +1,61 @@
+from machine import Pin, PWM
+import time
+
+# Configuración del Sensor Ultrasónico (Pines GP23 y GP24)
+trigger = Pin(23, Pin.OUT)
+echo = Pin(24, Pin.IN)
+
+# Configuración del Servo Motor en el pin GP18 (Frecuencia de 50Hz para servos)
+servo = PWM(Pin(18))
+servo.freq(50)
+
+def calcular_distancia():
+    # Envía un pulso ultrasónico de 10 microsegundos
+    trigger.low()
+    time.sleep_us(2)
+    trigger.high()
+    time.sleep_us(10)
+    trigger.low()
+    
+    # Mide el tiempo que tarda en regresar el eco
+    while echo.value() == 0:
+        inicio_pulso = time.ticks_us()
+    while echo.value() == 1:
+        fin_pulso = time.ticks_us()
+        
+    duracion = time.ticks_diff(fin_pulso, inicio_pulso)
+    
+    # Calcula la distancia en centímetros (velocidad del sonido 343 m/s)
+    distancia_cm = (duracion * 0.0343) / 2
+    return distancia_cm
+
+def mover_servo(angulo):
+    # Traduce el ángulo (0 a 180) a los valores de pulso que entiende la Pico (Duty Cycle)
+    # 0 grados es aprox u16(1638) y 180 grados es aprox u16(8192)
+    duty = int(1638 + (angulo / 180) * (8192 - 1638))
+    servo.duty_u16(duty)
+
+# Asegurar que la compuerta empiece cerrada (0 grados)
+mover_servo(0)
+print("Dispensador listo y calibrado...")
+
+while True:
+    distancia = calcular_distancia()
+    print(f"Distancia: {distancia:.1f} cm")
+    
+    # Si el animal está a menos de 20 cm
+    if distancia < 20:
+        print("Animal detectado. Sirviendo comida...")
+        
+        # Abrir compuerta (90 grados)
+        mover_servo(90)
+        time.sleep(2)
+        
+        # Cerrar compuerta (0 grados)
+        mover_servo(0)
+        
+        # Esperar para evitar que se active seguido mientras come
+        time.sleep(10)
+        
+    time.sleep(0.5)
+
